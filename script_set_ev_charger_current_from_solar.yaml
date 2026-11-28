@@ -13,43 +13,49 @@ variables:
   safety_margin_amps: 0
 
 sequence:
-  # 1. Stabilization Delay: Wait 10 seconds for the grid/inverter to settle 
+  # 1. Stabilization Delay: Wait 10 seconds for the grid/inverter to settle
   # after the charger initially turns on or adjusts.
   - delay: "00:00:10"
-  
-  # 2. Dynamic Variables: Evaluated AFTER the delay to ensure the math uses 
+
+  # 2. Dynamic Variables: Evaluated AFTER the delay to ensure the math uses
   # real-time, stable power readings rather than a stale 10-second-old snapshot.
   - variables:
+      charger_state: '{{ states(''sensor.230211289_charger_state'') }}'
+      export_raw: '{{ states(''sensor.solar_export_average'') }}'
+      telemetry_ok: '{{ export_raw not in [''unavailable'', ''unknown'', ''null'', ''none'', None] }}'
       charger_power: '{{ states(''sensor.230211289_power'') | float(0) * 1000 }}'
-      export_power: '{{ states(''sensor.solar_export_average'') | float(0) }}'
-      charger_current: '{{ states(''sensor.230211289_max_current'') | float(0) | round(0) }}'
-      
-      # Superior math: actively subtracts export_power (which is positive during grid import) 
+      export_power: '{{ export_raw | float(0) }}'
+      charger_current: '{{ states(''sensor.230211289_max_current'') | float(0) | round(0) | int }}'
+
+      # Superior math: actively subtracts export_power (which is positive during grid import)
       # from the charger's current draw to safely throttle down during cloud cover.
       available_power: >
         {{ [charger_power - export_power, 0] | max }}
       raw_current: '{{ (available_power / voltage) - safety_margin_amps }}'
-      target_current: '{{ [min_current, [raw_current, max_current] | min] | max | round(0) }}'
-      
-  # 3. Execution: Only send commands if the calculated current differs from the active current.
+      target_current: '{{ [min_current, [raw_current, max_current] | min] | max | round(0) | int }}'
+
+  # 3. Safety & Execution: Verify telemetry and active charging after the delay,
+  # and only send commands if the calculated current differs from the active current.
+  - condition: template
+    value_template: '{{ telemetry_ok and charger_state in [''charging'', ''waiting''] }}'
   - condition: template
     value_template: '{{ target_current != charger_current }}'
-    
+
   - action: script.set_ev_charger_max_current
     data:
       amps: '{{ target_current }}'
-      
+
   - action: logbook.log
     data:
       name: EV Charger
       message: >
         Solar-adjusted current: {{ charger_current }}A → {{ target_current }}A
-        with {{ available_power | round(0) }}W available (export={{ export_power }}W)
-        
+        with {{ available_power | round(0) | int }}W available (export={{ export_power | round(0) | int }}W)
+
   - action: input_text.set_value
     target:
       entity_id: input_text.ev_charger_last_action
     data:
       value: >
         Solar-adjusted current: {{ charger_current }}A → {{ target_current }}A
-        with {{ available_power | round(0) }}W available (export={{ export_power }}W)
+        with {{ available_power | round(0) | int }}W available (export={{ export_power | round(0) | int }}W)
