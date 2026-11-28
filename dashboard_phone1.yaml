@@ -1098,20 +1098,6 @@ views:
           - type: custom:bubble-card
             card_type: button
             button_type: name
-            name: Browse & Search Spotify
-            icon: mdi:spotify
-            tap_action:
-              action: navigate
-              navigation_path: '#spotify_browser'
-            button_action:
-              tap_action:
-                action: navigate
-                navigation_path: '#spotify_browser'
-            grid_options:
-              columns: 12
-          - type: custom:bubble-card
-            card_type: button
-            button_type: name
             name: Daily Mix 1
             icon: mdi:playlist-music
             tap_action:
@@ -1132,68 +1118,7 @@ views:
                   media_content_id: spotify:playlist:37i9dQZF1E39vTG3GurFPW
                   media_content_type: music
             grid_options:
-              columns: 6
-          - type: custom:bubble-card
-            card_type: button
-            button_type: name
-            name: Liked Songs
-            icon: mdi:heart
-            tap_action:
-              action: perform-action
-              perform_action: spotifyplus.player_media_play_track_favorites
-              data:
-                entity_id: media_player.spotifyplus_mccannjake
-                device_id: Bedroom
-                shuffle: true
-            button_action:
-              tap_action:
-                action: perform-action
-                perform_action: spotifyplus.player_media_play_track_favorites
-                data:
-                  entity_id: media_player.spotifyplus_mccannjake
-                  device_id: Bedroom
-                  shuffle: true
-            grid_options:
-              columns: 6
-          - type: custom:bubble-card
-            card_type: pop-up
-            name: Spotify
-            icon: mdi:spotify
-            hash: '#spotify_browser'
-            button_type: name
-            button_action: {}
-            sub_button:
-              main: []
-              bottom: []
-            cards:
-              - type: custom:spotifyplus-card
-                cardUniqueId: 7ca60346-6559-4f2e-84f0-12645565ed09
-                entity: media_player.spotifyplus_mccannjake
-                deviceDefaultId: Bedroom
-                width: 100%
-                sectionDefault: playlistfavorites
-                sections:
-                  - playlistfavorites
-                  - recents
-                  - searchmedia
-                  - albumfavorites
-                  - devices
-                playlistFavBrowserItemsPerRow: 3
-                albumFavBrowserItemsPerRow: 3
-                recentBrowserItemsPerRow: 3
-                searchMediaBrowserItemsPerRow: 3
-                deviceBrowserItemsPerRow: 1
-                userPresets:
-                  - name: Daily Mix 1
-                    subtitle: Various Artists
-                    image_url: https://dailymix-images.scdn.co/v2/img/ab6761610000e5ebcd3f796bd7ea49ed7615a550/1/en/default
-                    uri: spotify:playlist:37i9dQZF1E39vTG3GurFPW
-                    type: playlist
-                  - name: My Track Favorites
-                    subtitle: Shuffled
-                    image_url: https://t.scdn.co/images/728ed47fc1674feb95f7ac20236eb6d7.jpeg
-                    shuffle: true
-                    type: trackfavorites
+              columns: 12
       - type: grid
         cards:
           - type: custom:navbar-card
