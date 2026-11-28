@@ -546,28 +546,26 @@ views:
         cards:
           - type: custom:bubble-card
             card_type: climate
-            entity: climate.kitchen
+            entity: climate.living_room_living_room_ac
             sub_button:
-              - name: HVAC modes menu
-                select_attribute: hvac_modes
-                state_background: false
-                show_arrow: false
-                show_name: false
-                show_last_updated: false
-                show_background: true
-                show_icon: true
+              main:
+                - name: HVAC modes menu
+                  select_attribute: hvac_modes
+                  state_background: false
+                  show_arrow: false
+                  show_name: false
+                  show_background: true
+                  show_icon: true
+                  sub_button_type: select
+              bottom: []
             icon: mdi:stove
             min_temp: 18
             max_temp: 30
             step: 1
             state_color: true
             button_action: {}
-            show_state: false
-            show_last_changed: false
-            show_last_updated: false
-            show_attribute: true
             force_icon: false
-            attribute: current_temperature
+            state_content: current_temperature
           - type: custom:bubble-card
             card_type: climate
             entity: climate.bedroom
@@ -664,6 +662,11 @@ views:
                   name: EV
                   icon: mdi:car
                   display_zero: true
+                - entity: sensor.living_room_air_conditioner_power
+                  secondary_info: {}
+                  name: Living AC
+                  display_zero: true
+                  icon: mdi:air-conditioner
               home:
                 secondary_info: {}
                 circle_animation: true
@@ -999,6 +1002,16 @@ views:
                 entity: lock.byd_sealion_7_lock
                 name: Vehicle Lock
                 rows: 1
+              - type: statistics-graph
+                entities:
+                  - sensor.byd_sealion_7_recent_50km_energy
+                days_to_show: 30
+                period: day
+                chart_type: line
+                stat_types:
+                  - mean
+                  - min
+                  - max
           - type: custom:bubble-card
             card_type: button
             button_type: state
@@ -1096,6 +1109,12 @@ views:
                         text: Are you sure you want to restart Home Assistant?
             mobile:
               show_labels: true
+    badges:
+      - type: entity
+        show_name: true
+        show_state: true
+        show_icon: true
+        entity: sensor.living_room_living_room_ac_outdoor
   - type: sections
     max_columns: 4
     title: Media
@@ -1222,8 +1241,7 @@ views:
             userPresets:
               - name: Daily Mix 1
                 subtitle: Various Artists
-                image_url: >-
-                  https://dailymix-images.scdn.co/v2/img/ab6761610000e5ebcd3f796bd7ea49ed7615a550/1/en/default
+                image_url: https://dailymix-images.scdn.co/v2/img/ab6761610000e5ebcd3f796bd7ea49ed7615a550/1/en/default
                 uri: spotify:playlist:37i9dQZF1E39vTG3GurFPW
                 type: playlist
               - name: My Track Favorites
@@ -1236,10 +1254,8 @@ views:
               X_empty preset: /local/images/spotifyplus_card_customimages/empty_preset.png
               X_Daily Mix 1: https://brands.home-assistant.io/spotifyplus/icon.png
               X_playerBackground: /local/images/spotifyplus_card_customimages/playerBackground.png
-              X_playerIdleBackground: >-
-                /local/images/spotifyplus_card_customimages/playerIdleBackground.png
-              X_playerOffBackground: >-
-                /local/images/spotifyplus_card_customimages/playerOffBackground.png
+              X_playerIdleBackground: /local/images/spotifyplus_card_customimages/playerIdleBackground.png
+              X_playerOffBackground: /local/images/spotifyplus_card_customimages/playerOffBackground.png
             sectionDefault: playlistfavorites
             deviceDefaultId: Kitchen display
             width: 80%
@@ -1318,18 +1334,57 @@ views:
                 icon: mdi:robot-vacuum
                 button_action: {}
                 name: Clean Kitchen x3
-          - type: custom:timer-bar-card
-            entity: timer.washing_machine
-            name: Washing Machine
-            icon: mdi:washing-machine
-            bar_width: 70%
-            bar_height: 12px
-            invert: true
-            bar_direction: rtl
-            show_end_time: true
-            mushroom:
-              layout: vertical
-              color: purple
+          - type: entities
+            show_header_toggle: false
+            state_color: true
+            entities:
+              - type: custom:multiple-entity-row
+                entity: sensor.washing_machine_appliance_state
+                name: Electrolux Washer
+                icon: mdi:washing-machine
+                entities:
+                  - entity: binary_sensor.washing_machine_door_state
+                    name: false
+                    icon: true
+                  - entity: sensor.washing_machine_time_to_end
+                    name: Time
+              - type: conditional
+                conditions:
+                  - condition: state
+                    entity: sensor.washing_machine_appliance_state
+                    state:
+                      - Running
+                      - Paused
+                row:
+                  type: custom:multiple-entity-row
+                  entity: sensor.washing_machine_cycle_phase
+                  name: Cycle Details
+                  icon: mdi:progress-clock
+                  show_state: false
+                  entities:
+                    - entity: sensor.washing_machine_cycle_phase
+                      name: Phase
+                    - entity: sensor.washing_machine_cycle_sub_phase
+                      name: Sub
+          - type: custom:bubble-card
+            card_type: button
+            entity: switch.bathroom_fan_socket_1
+            button_type: switch
+            sub_button:
+              main: []
+              bottom: []
+            button_action:
+              tap_action:
+                action: more-info
+            show_last_updated: false
+            show_last_changed: true
+            show_state: true
+            card_layout: large
+            grid_options:
+              columns: 6
+              rows: auto
+            name: Bath fan
+            icon: mdi:fan
           - type: custom:bubble-card
             card_type: button
             button_type: switch
@@ -1419,6 +1474,13 @@ views:
                 tts:
                   platform: google_translate
                   entity_id: media_player.unnamed_room
+              - type: custom:mini-media-player
+                name: Bedroom
+                entity: media_player.unnamed_room_6
+                volume_stateless: false
+                tts:
+                  platform: google_translate
+                  entity_id: media_player.unnamed_room
           - type: custom:bubble-card
             card_type: button
             button_type: state
@@ -1487,6 +1549,6 @@ views:
           - type: heading
             heading: New section
           - type: custom:sonos-card
-          - type: custom:mass-player-card
-            entities:
-              - media_player.lounge_2
+            entityId: media_player.unnamed_room_6
+            entities: []
+            showNonSonosPlayers: false
