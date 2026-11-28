@@ -1,4 +1,4 @@
-﻿$ErrorActionPreference = 'Stop'
+$ErrorActionPreference = 'Stop'
 
 # ============================================================================
 # Home Assistant YAML + Jinja2 Test Harness (runs real YAML files from disk)
@@ -94,6 +94,8 @@ public static class MiniYaml {
     }
 
     private static void AssignKeyValue(Dictionary<string, object> dict, string key, string val, List<Line> lines, ref int idx, int parentIndent) {
+        if (dict.ContainsKey(key))
+            throw new Exception("Duplicate YAML key '" + key + "' near line " + (idx > 0 ? lines[idx - 1].Num : 0));
         if (val == ">" || val == ">-" || val == "|" || val == "|-") {
             bool folded = val.StartsWith(">");
             var sb = new List<string>();
@@ -205,9 +207,25 @@ public class JinjaEnv {
     public object EvalExpr(string expr) {
         var tokens = Tokenize(expr);
         int pos = 0;
-        var val = ParseOr(tokens, ref pos);
+        var val = ParseTernary(tokens, ref pos);
         if (pos < tokens.Count) throw new Exception("Unexpected token '" + tokens[pos] + "' in expression: " + expr);
         return val;
+    }
+
+    private object ParseTernary(List<string> t, ref int p, bool eval = true) {
+        var trueVal = ParseOr(t, ref p, eval);
+        if (p < t.Count && t[p] == "if") {
+            p++;
+            var cond = ParseOr(t, ref p, eval);
+            bool condBool = eval && ToBool(cond);
+            object falseVal = null;
+            if (p < t.Count && t[p] == "else") {
+                p++;
+                falseVal = ParseTernary(t, ref p, eval && !condBool);
+            }
+            return eval ? (condBool ? trueVal : falseVal) : null;
+        }
+        return trueVal;
     }
 
     private List<string> Tokenize(string expr) {
@@ -234,7 +252,7 @@ public class JinjaEnv {
                     list.Add(two); i += 2; continue;
                 }
             }
-            if ("()[]|,+-*/.<>".IndexOf(expr[i]) >= 0) {
+            if ("()[]|,+-*/.<>~".IndexOf(expr[i]) >= 0) {
                 list.Add(expr[i].ToString()); i++; continue;
             }
             if (char.IsDigit(expr[i])) {
@@ -313,12 +331,16 @@ public class JinjaEnv {
 
     private object ParseAddSub(List<string> t, ref int p, bool eval = true) {
         var left = ParseMulDiv(t, ref p, eval);
-        while (p < t.Count && (t[p] == "+" || t[p] == "-")) {
+        while (p < t.Count && (t[p] == "+" || t[p] == "-" || t[p] == "~")) {
             string op = t[p++];
             var right = ParseMulDiv(t, ref p, eval);
             if (eval) {
-                double l = ToDouble(left), r = ToDouble(right);
-                left = op == "+" ? l + r : l - r;
+                if (op == "~") {
+                    left = Convert.ToString(left, CultureInfo.InvariantCulture) + Convert.ToString(right, CultureInfo.InvariantCulture);
+                } else {
+                    double l = ToDouble(left), r = ToDouble(right);
+                    left = op == "+" ? l + r : l - r;
+                }
             }
         }
         return left;
@@ -544,8 +566,8 @@ $solarScriptYaml = [MiniYaml]::ParseFile("$ws\script_set_ev_charger_current_from
 $maxCurrScriptYaml = [MiniYaml]::ParseFile("$ws\script_set_ev_charger_max_current.yaml")
 
 $scriptsMap = @{
-    "script.set_ev_charger_current_from_solar" = $solarScriptYaml
-    "script.set_ev_charger_max_current"        = $maxCurrScriptYaml
+    "script.set_ev_charger_current_from_solar_stable" = $solarScriptYaml
+    "script.set_ev_charger_max_current"               = $maxCurrScriptYaml
 }
 
 # ============================================================================
@@ -625,6 +647,8 @@ function Run-Sequence($seq, $env, $calls, $onDelay) {
                 $env.States[$renderedTarget["entity_id"]] = "on"
             } elseif ($act -eq "input_boolean.turn_off") {
                 $env.States[$renderedTarget["entity_id"]] = "off"
+            } elseif ($act -eq "input_number.set_value") {
+                $env.States[$renderedTarget["entity_id"]] = [string]$renderedData["value"]
             } elseif ($act -eq "input_text.set_value") {
                 $valStr = [string]$renderedData["value"]
                 if ($valStr.Length -gt 100) {
@@ -686,8 +710,11 @@ function Run-Automation($triggerId, $stateOverrides, $modeToState = $null, $onDe
         "sensor.import_tariff_rate"      = "0.30"
         "input_boolean.ev_solar_enable"  = "on"
         "input_boolean.ev_tariff_enable" = "on"
-        "input_boolean.ev_solar_ready"   = "off"
+        "input_boolean.ev_solar_ready"      = "off"
         "input_text.ev_charger_last_action" = ""
+        "sensor.ev_charger_energy"          = "4980.5"
+        "input_number.ev_tariff_kwh_limit"  = "0"
+        "input_number.ev_tariff_start_kwh"  = "0"
     }
     foreach ($k in $defaults.Keys) { $env.States[$k] = $defaults[$k] }
     foreach ($k in $stateOverrides.Keys) { $env.States[$k] = [string]$stateOverrides[$k] }
@@ -909,7 +936,7 @@ Assert-Test "T14: tariff_stop hands off to Solar mode when use_solar + telemetry
         "input_boolean.ev_solar_ready"   = "on"
     }
     Assert-Eq (Has-Action $r "beny_wifi.stop_charging") $false "does not stop"
-    Assert-Eq (Has-Action $r "script.set_ev_charger_current_from_solar") $true "calls solar script"
+    Assert-Eq (Has-Action $r "script.set_ev_charger_current_from_solar_stable") $true "calls solar script"
     Assert-Eq (Get-Action $r "beny_wifi.set_max_current")[0].Data["max_current"] 12 "throttled 32A -> 12A"
     # Verify log order: last_action should end with Solar-adjusted current (not overwritten by Switched message!)
     if (-not $r.States["input_text.ev_charger_last_action"].StartsWith("Solar-adjusted current:")) {
@@ -925,7 +952,7 @@ Assert-Test "T15: tariff_stop stops charging when use_solar=off even if ev_solar
         "input_boolean.ev_solar_ready"   = "on"
     }
     Assert-Eq (Has-Action $r "beny_wifi.stop_charging") $true "stops charging"
-    Assert-Eq (Has-Action $r "script.set_ev_charger_current_from_solar") $false "no solar script"
+    Assert-Eq (Has-Action $r "script.set_ev_charger_current_from_solar_stable") $false "no solar script"
 }
 
 Assert-Test "T16: tariff_stop while 'starting' and solar not ready stops charging" {
@@ -1151,6 +1178,122 @@ Assert-Test "T34: set_ev_charger_max_current reads input_number entity ('input_n
 Assert-Test "T35: set_ev_charger_max_current safely falls back to 6A if input_number is unavailable" {
     $c = Run-MaxCurrentScript "input_number.ev_amps" @{ "input_number.ev_amps" = "unavailable" }
     Assert-Eq $c[0].Data["max_current"] 6 "safe fallback to 6A"
+}
+
+# --- 7. Tariff kWh Limit (One-Shot with Auto-Reset) ---
+Assert-Test "T36: tariff_start with ev_tariff_kwh_limit=20 snapshots start_kwh and starts @ 32A" {
+    $r = Run-Automation "tariff_start" @{
+        "sensor.230211289_charger_state"   = "standby"
+        "sensor.import_tariff_rate"        = "0.08"
+        "sensor.ev_charger_energy"         = "4980.5"
+        "input_number.ev_tariff_kwh_limit" = "20"
+        "input_number.ev_tariff_start_kwh" = "0"
+    }
+    Assert-Eq $r.States["input_number.ev_tariff_start_kwh"] "4980.5" "snapshotted start_kwh"
+    Assert-Eq (Has-Action $r "beny_wifi.start_charging") $true "started charging"
+    Assert-Eq (Get-Action $r "beny_wifi.set_max_current")[0].Data["max_current"] 32 "set 32A"
+    if (-not $r.States["input_text.ev_charger_last_action"].Contains("limit 20kWh")) {
+        throw "Expected limit in log: $($r.States['input_text.ev_charger_last_action'])"
+    }
+}
+
+Assert-Test "T37: tariff_limit_reached stops charging overnight when solar not ready" {
+    $r = Run-Automation "tariff_limit_reached" @{
+        "sensor.230211289_charger_state"   = "charging"
+        "sensor.import_tariff_rate"        = "0.08"
+        "sensor.ev_charger_energy"         = "5000.6"
+        "input_number.ev_tariff_kwh_limit" = "20"
+        "input_number.ev_tariff_start_kwh" = "4980.5"
+        "input_boolean.ev_solar_ready"     = "off"
+    }
+    Assert-Eq (Has-Action $r "beny_wifi.stop_charging") $true "stopped at limit"
+    Assert-Eq $r.States["input_boolean.ev_tariff_enable"] "on" "ev_tariff_enable kept ON"
+    Assert-Eq $r.States["input_number.ev_tariff_kwh_limit"] "20" "limit held until tariff_stop"
+}
+
+Assert-Test "T38: tariff_limit_reached hands off to Solar if solar is ready" {
+    $r = Run-Automation "tariff_limit_reached" @{
+        "sensor.230211289_charger_state"   = "charging"
+        "sensor.import_tariff_rate"        = "0.08"
+        "sensor.230211289_max_current"     = "32"
+        "sensor.230211289_power"           = "7.68"
+        "sensor.solar_export_average"      = "5280" # 7680 - 5280 = 2400W -> 10A
+        "sensor.ev_charger_energy"         = "5000.5"
+        "input_number.ev_tariff_kwh_limit" = "20"
+        "input_number.ev_tariff_start_kwh" = "4980.5"
+        "input_boolean.ev_solar_enable"    = "on"
+        "input_boolean.ev_solar_ready"     = "on"
+    }
+    Assert-Eq (Has-Action $r "beny_wifi.stop_charging") $false "did not stop"
+    Assert-Eq (Get-Action $r "beny_wifi.set_max_current")[0].Data["max_current"] 10 "throttled to 10A solar"
+}
+
+Assert-Test "T39: After limit reached, /5m adjust_current does NOT restart tariff charging" {
+    $r = Run-Automation "adjust_current" @{
+        "sensor.230211289_charger_state"   = "standby"
+        "sensor.import_tariff_rate"        = "0.08"
+        "sensor.ev_charger_energy"         = "5000.5"
+        "input_number.ev_tariff_kwh_limit" = "20"
+        "input_number.ev_tariff_start_kwh" = "4980.5"
+        "input_boolean.ev_solar_ready"     = "off"
+    }
+    Assert-Eq (Has-Action $r "beny_wifi.start_charging") $false "stayed stopped"
+}
+
+Assert-Test "T40: After limit reached, solar_start CAN resume Solar charging even while tariff is still cheap" {
+    $r = Run-Automation "solar_start" @{
+        "sensor.230211289_charger_state"   = "standby"
+        "sensor.import_tariff_rate"        = "0.08"
+        "sensor.230211289_max_current"     = "32"
+        "sensor.solar_export_average"      = "-2400"
+        "sensor.ev_charger_energy"         = "5000.5"
+        "input_number.ev_tariff_kwh_limit" = "20"
+        "input_number.ev_tariff_start_kwh" = "4980.5"
+        "input_boolean.ev_solar_ready"     = "off"
+    } $null {
+        param($e)
+        $e.States["sensor.230211289_charger_state"] = "charging"
+        $e.States["sensor.230211289_power"] = "2.4"
+        $e.States["sensor.solar_export_average"] = "0"
+    }
+    Assert-Eq $r.States["input_boolean.ev_solar_ready"] "on" "solar ready ON"
+    Assert-Eq (Has-Action $r "beny_wifi.start_charging") $true "started solar charging"
+    Assert-Eq (Get-Action $r "beny_wifi.set_max_current")[0].Data["max_current"] 10 "adjusted to 10A solar"
+}
+
+Assert-Test "T41: Raising ev_tariff_kwh_limit (20 -> 30) resumes Tariff charging preserving start_kwh" {
+    $r = Run-Automation "tariff_limit_changed" @{
+        "sensor.230211289_charger_state"   = "standby"
+        "sensor.import_tariff_rate"        = "0.08"
+        "sensor.ev_charger_energy"         = "5000.5"
+        "input_number.ev_tariff_kwh_limit" = "30"
+        "input_number.ev_tariff_start_kwh" = "4980.5"
+    }
+    Assert-Eq (Has-Action $r "beny_wifi.start_charging") $true "resumed tariff charging"
+    Assert-Eq $r.States["input_number.ev_tariff_start_kwh"] "4980.5" "baseline preserved"
+}
+
+Assert-Test "T42: tariff_stop auto-resets start_kwh and kwh_limit to 0 after tariff window ran" {
+    $r = Run-Automation "tariff_stop" @{
+        "sensor.230211289_charger_state"   = "standby"
+        "sensor.import_tariff_rate"        = "0.30"
+        "sensor.ev_charger_energy"         = "5000.5"
+        "input_number.ev_tariff_kwh_limit" = "20"
+        "input_number.ev_tariff_start_kwh" = "4980.5"
+    }
+    Assert-Eq $r.States["input_number.ev_tariff_start_kwh"] "0" "start_kwh reset to 0"
+    Assert-Eq $r.States["input_number.ev_tariff_kwh_limit"] "0" "kwh_limit auto-reset to 0"
+    Assert-Eq $r.States["input_boolean.ev_tariff_enable"] "on" "ev_tariff_enable remains ON"
+}
+
+Assert-Test "T43: tariff_stop preserves ev_tariff_kwh_limit if car never charged during that window (start_kwh=0)" {
+    $r = Run-Automation "tariff_stop" @{
+        "sensor.230211289_charger_state"   = "unplugged"
+        "sensor.import_tariff_rate"        = "0.30"
+        "input_number.ev_tariff_kwh_limit" = "20"
+        "input_number.ev_tariff_start_kwh" = "0"
+    }
+    Assert-Eq $r.States["input_number.ev_tariff_kwh_limit"] "20" "unused limit preserved for tonight"
 }
 
 Write-Host ""

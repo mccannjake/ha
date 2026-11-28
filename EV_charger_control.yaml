@@ -1,7 +1,8 @@
 alias: EV Charger Smart Control (Final Robust)
 description: >
   Automatically control EV charging based on solar export and/or electricity
-  tariff, with full priority logic, stability windows, and defensive conditions.
+  tariff, with full priority logic, optional tariff kWh limit (one-shot with
+  auto-reset), stability windows, and defensive conditions.
 triggers:
   - trigger: numeric_state
     entity_id: sensor.solar_export_average
@@ -30,6 +31,16 @@ triggers:
     entity_id: sensor.import_tariff_rate
     above: 0.12
     id: tariff_stop
+  - trigger: template
+    value_template: >-
+      {% set limit = states('input_number.ev_tariff_kwh_limit') | float(0) %}
+      {% set start = states('input_number.ev_tariff_start_kwh') | float(0) %}
+      {% set energy = states('sensor.ev_charger_energy') | float(0) %}
+      {{ limit > 0 and start > 0 and (energy - start) >= limit }}
+    id: tariff_limit_reached
+  - trigger: state
+    entity_id: input_number.ev_tariff_kwh_limit
+    id: tariff_limit_changed
   - trigger: state
     entity_id: sensor.230211289_charger_state
     to: standby
@@ -65,7 +76,7 @@ actions:
               - condition: template
                 value_template: '{{ charger_state in [''charging'', ''waiting'', ''starting''] }}'
               - condition: template
-                value_template: '{{ not (use_tariff and tariff <= 0.12) }}'
+                value_template: '{{ not (use_tariff and tariff <= 0.12 and not tariff_limit_reached) }}'
             then:
               - action: beny_wifi.stop_charging
                 data:
@@ -126,11 +137,11 @@ actions:
       - conditions:
           - condition: template
             value_template: >-
-              {{ use_tariff and (tariff <= 0.12 or trigger.id == 'tariff_stop')
-              }}
+              {{ use_tariff and ((tariff <= 0.12 and not tariff_limit_reached)
+              or trigger.id in ['tariff_stop', 'tariff_limit_reached']) }}
             alias: >-
-              Tariff Mode Active & Tariff <= 0.12 OR Tariff Mode Active & Tariff
-              Stop Triggered
+              Tariff Mode Active (within kWh limit) OR Tariff Stop / Limit
+              Reached Triggered
         sequence:
           - choose:
               - conditions:
@@ -140,9 +151,21 @@ actions:
                       - charger_ready
                       - adjust_current
                       - mode_changed
+                      - tariff_limit_changed
                   - condition: template
-                    value_template: '{{ tariff <= 0.12 and charger_state == ''standby'' }}'
+                    value_template: >-
+                      {{ tariff <= 0.12 and not tariff_limit_reached and
+                      charger_state == 'standby' }}
                 sequence:
+                  - if:
+                      - condition: template
+                        value_template: '{{ tariff_start_kwh == 0 and ev_energy > 0 }}'
+                    then:
+                      - action: input_number.set_value
+                        target:
+                          entity_id: input_number.ev_tariff_start_kwh
+                        data:
+                          value: '{{ ev_energy }}'
                   - action: beny_wifi.start_charging
                     data:
                       device_id: '{{ charger_device_id }}'
@@ -152,12 +175,67 @@ actions:
                   - action: logbook.log
                     data:
                       name: EV Charger
-                      message: Started charging - Tariff mode ({{ tariff }}/kWh @ 32A)
+                      message: >-
+                        Started charging - Tariff mode ({{ tariff }}/kWh @ 32A{{
+                        ', limit ' ~ (tariff_kwh_limit | round(0) | int) ~ 'kWh'
+                        if tariff_kwh_limit > 0 else '' }})
                   - action: input_text.set_value
                     target:
                       entity_id: input_text.ev_charger_last_action
                     data:
-                      value: Started charging - Tariff mode ({{ tariff }}/kWh @ 32A)
+                      value: >-
+                        Started charging - Tariff mode ({{ tariff }}/kWh @ 32A{{
+                        ', limit ' ~ (tariff_kwh_limit | round(0) | int) ~ 'kWh'
+                        if tariff_kwh_limit > 0 else '' }})
+              - conditions:
+                  - condition: trigger
+                    id: tariff_limit_reached
+                  - condition: template
+                    value_template: '{{ charger_state in [''charging'', ''waiting'', ''starting''] }}'
+                sequence:
+                  - choose:
+                      - conditions:
+                          - condition: template
+                            value_template: >-
+                              {{ use_solar and telemetry_ok and
+                              is_state('input_boolean.ev_solar_ready', 'on') }}
+                        sequence:
+                          - action: logbook.log
+                            data:
+                              name: EV Charger
+                              message: >-
+                                Tariff limit reached ({{ tariff_kwh_charged |
+                                round(1) }}/{{ tariff_kwh_limit | round(0) | int
+                                }}kWh) → solar
+                          - action: input_text.set_value
+                            target:
+                              entity_id: input_text.ev_charger_last_action
+                            data:
+                              value: >-
+                                Tariff limit reached ({{ tariff_kwh_charged |
+                                round(1) }}/{{ tariff_kwh_limit | round(0) | int
+                                }}kWh) → solar
+                          - action: script.set_ev_charger_current_from_solar_stable
+                            data: {}
+                    default:
+                      - action: beny_wifi.stop_charging
+                        data:
+                          device_id: '{{ charger_device_id }}'
+                      - action: logbook.log
+                        data:
+                          name: EV Charger
+                          message: >-
+                            Stopped charging - Tariff limit reached ({{
+                            tariff_kwh_charged | round(1) }}/{{ tariff_kwh_limit
+                            | round(0) | int }}kWh)
+                      - action: input_text.set_value
+                        target:
+                          entity_id: input_text.ev_charger_last_action
+                        data:
+                          value: >-
+                            Stopped charging - Tariff limit reached ({{
+                            tariff_kwh_charged | round(1) }}/{{ tariff_kwh_limit
+                            | round(0) | int }}kWh)
               - conditions:
                   - condition: trigger
                     id: tariff_stop
@@ -184,7 +262,7 @@ actions:
                               value: >-
                                 Switched from Tariff to Solar mode ({{ tariff
                                 }}/kWh → solar)
-                          - action: script.set_ev_charger_current_from_solar
+                          - action: script.set_ev_charger_current_from_solar_stable
                             data: {}
                     default:
                       - action: beny_wifi.stop_charging
@@ -209,9 +287,21 @@ actions:
                       - adjust_current
                       - tariff_start
                       - mode_changed
+                      - tariff_limit_changed
                   - condition: template
-                    value_template: '{{ tariff <= 0.12 and charger_state == ''charging'' }}'
+                    value_template: >-
+                      {{ tariff <= 0.12 and not tariff_limit_reached and
+                      charger_state == 'charging' }}
                 sequence:
+                  - if:
+                      - condition: template
+                        value_template: '{{ tariff_start_kwh == 0 and ev_energy > 0 }}'
+                    then:
+                      - action: input_number.set_value
+                        target:
+                          entity_id: input_number.ev_tariff_start_kwh
+                        data:
+                          value: '{{ ev_energy }}'
                   - condition: template
                     value_template: '{{ charger_current != 32 }}'
                   - action: script.set_ev_charger_max_current
@@ -264,7 +354,7 @@ actions:
                       value: >-
                         Started charging - Solar mode ({{ (-1 * export_power) |
                         round(0) | int }}W export)
-                  - action: script.set_ev_charger_current_from_solar
+                  - action: script.set_ev_charger_current_from_solar_stable
                     data: {}
               - conditions:
                   - condition: trigger
@@ -298,7 +388,7 @@ actions:
                       {{ charger_state == 'charging' and
                       is_state('input_boolean.ev_solar_ready', 'on') }}
                 sequence:
-                  - action: script.set_ev_charger_current_from_solar
+                  - action: script.set_ev_charger_current_from_solar_stable
                     data: {}
               - conditions:
                   - condition: trigger
@@ -342,6 +432,32 @@ actions:
               entity_id: input_text.ev_charger_last_action
             data:
               value: Stopped charging - Charging mode disabled
+  - if:
+      - condition: trigger
+        id: tariff_stop
+      - condition: template
+        value_template: '{{ tariff_start_kwh > 0 }}'
+    then:
+      - action: input_number.set_value
+        target:
+          entity_id: input_number.ev_tariff_start_kwh
+        data:
+          value: 0
+      - if:
+          - condition: template
+            value_template: '{{ tariff_kwh_limit > 0 }}'
+        then:
+          - action: input_number.set_value
+            target:
+              entity_id: input_number.ev_tariff_kwh_limit
+            data:
+              value: 0
+          - action: logbook.log
+            data:
+              name: EV Charger
+              message: >-
+                Tariff window ended - reset one-shot tariff kWh limit to 0
+                (unlimited)
 mode: restart
 variables:
   charger_device_id: 88c49aafe0e72ff92ca85a4f0657a018
@@ -353,3 +469,11 @@ variables:
   tariff: '{{ states(''sensor.import_tariff_rate'') | float(1) }}'
   telemetry_ok: '{{ export_raw not in [''unavailable'', ''unknown'', ''null'', ''none'', None] }}'
   export_power: '{{ export_raw | float(0) }}'
+  ev_energy: '{{ states(''sensor.ev_charger_energy'') | float(0) }}'
+  tariff_kwh_limit: '{{ states(''input_number.ev_tariff_kwh_limit'') | float(0) }}'
+  tariff_start_kwh: '{{ states(''input_number.ev_tariff_start_kwh'') | float(0) }}'
+  tariff_kwh_charged: >-
+    {{ [ev_energy - tariff_start_kwh, 0] | max if tariff_start_kwh > 0 else 0 }}
+  tariff_limit_reached: >-
+    {{ tariff_kwh_limit > 0 and tariff_start_kwh > 0 and tariff_kwh_charged >=
+    tariff_kwh_limit }}

@@ -824,6 +824,17 @@ views:
                 card_layout: normal
                 grid_options:
                   columns: 4
+              - type: custom:bubble-card
+                card_type: button
+                button_type: slider
+                entity: input_number.ev_tariff_kwh_limit
+                name: Tariff Limit (0 = Unlimited)
+                icon: mdi:lightning-bolt-circle
+                show_state: true
+                slider_live_update: false
+                card_layout: normal
+                grid_options:
+                  columns: 12
               - type: vertical-stack
                 cards:
                   - type: logbook

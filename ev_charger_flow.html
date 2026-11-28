@@ -333,9 +333,10 @@
         </div>
 
         <div id="trig-tariff" class="node subcard stack-1">
-          <div class="font-semibold text-primary">Tariff Rate</div>
+          <div class="font-semibold text-primary">Tariff Rate &amp; kWh Cap</div>
           <div class="text-muted"><code>tariff_start</code>: &lt; 0.1201</div>
           <div class="text-muted"><code>tariff_stop</code>: &gt; 0.12</div>
+          <div class="text-muted"><code>tariff_limit_reached</code> / <code>tariff_limit_changed</code></div>
         </div>
 
         <div id="trig-charger" class="node subcard stack-1">
@@ -436,17 +437,17 @@
         <div id="branch-tariff" class="node subcard col-5 stack-2">
           <div class="branch-head">
             <span class="font-semibold text-primary">Priority 1 — Tariff Mode</span>
-            <code>use_tariff &amp;&amp; (tariff ≤ 0.12 || tariff_stop)</code>
+            <code>use_tariff &amp;&amp; ((tariff ≤ 0.12 &amp;&amp; !limit_hit) || tariff_stop || limit_hit_trig)</code>
           </div>
 
           <div id="node-tariff-start" class="node inner-card stack-1">
             <div class="font-medium text-success">Start Charging @ 32A</div>
-            <div class="text-muted">Trigger: <code>tariff_start | charger_ready | adjust_current | mode_changed</code></div>
-            <div class="text-muted">Cond: <code>tariff ≤ 0.12</code> &amp; <code>standby</code> → Start + Set 32A</div>
+            <div class="text-muted">Trigger: <code>tariff_start | charger_ready | adjust_current | mode_changed | tariff_limit_changed</code></div>
+            <div class="text-muted">Cond: <code>tariff ≤ 0.12</code>, <code>!limit_hit</code> &amp; <code>standby</code> → Snapshot <code>start_kwh</code> + Start @ 32A</div>
           </div>
 
           <div id="node-tariff-stop" class="node inner-card stack-2">
-            <div class="font-medium text-warning">On <code>tariff_stop</code> (while charging / waiting / starting)</div>
+            <div class="font-medium text-warning">On <code>tariff_stop</code> or <code>tariff_limit_reached</code> (charging / waiting / starting)</div>
             <div class="grid grid-2">
               <div id="node-tariff-handoff" class="node subcard stack-1">
                 <div class="font-medium text-success">Handoff → Solar</div>
@@ -455,16 +456,16 @@
               </div>
               <div id="node-tariff-halt" class="node subcard stack-1">
                 <div class="font-medium text-error">Default → Stop</div>
-                <div class="text-muted">Otherwise</div>
-                <div class="text-muted">→ <code>stop_charging</code></div>
+                <div class="text-muted">Otherwise → <code>stop_charging</code></div>
+                <div class="text-muted">On <code>tariff_stop</code> (if used): auto-reset <code>start_kwh</code> &amp; <code>kwh_limit</code> → 0</div>
               </div>
             </div>
           </div>
 
           <div id="node-tariff-adjust" class="node inner-card stack-1">
             <div class="font-medium text-primary">Ramp / Hold 32A</div>
-            <div class="text-muted">Trigger: <code>adjust_current | tariff_start | mode_changed</code></div>
-            <div class="text-muted">Cond: <code>tariff ≤ 0.12</code> &amp; <code>charging</code> &amp; <code>current ≠ 32</code> → Set 32A</div>
+            <div class="text-muted">Trigger: <code>adjust_current | tariff_start | mode_changed | tariff_limit_changed</code></div>
+            <div class="text-muted">Cond: <code>tariff ≤ 0.12</code>, <code>!limit_hit</code> &amp; <code>charging</code> &amp; <code>current ≠ 32</code> → Snapshot + Set 32A</div>
           </div>
         </div>
 
