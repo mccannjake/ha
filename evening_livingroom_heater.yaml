@@ -4,8 +4,11 @@ triggers:
   - trigger: time
     at: "18:00:00"
   - trigger: numeric_state
-    entity_id: sensor.kitchen_temp
+    entity_id: sensor.living_room_living_room_ac_indoor
     below: 20.5
+  - trigger: numeric_state
+    entity_id: sensor.largs_north_temp
+    below: 16
   - trigger: numeric_state
     entity_id: zone.home
     above: 0
@@ -26,21 +29,25 @@ conditions:
     entity_id: sensor.largs_north_temp
     below: 16
   - condition: numeric_state
-    entity_id: sensor.kitchen_temp
+    entity_id: sensor.living_room_living_room_ac_indoor
     below: 20.5
   - condition: state
-    entity_id: climate.kitchen
+    entity_id: climate.living_room_living_room_ac
     state: "off"
   - condition: template
     value_template: >-
-      {{ (now() - states.climate.kitchen.last_changed).total_seconds() > 10800
-      }}
+      {{ states.climate.living_room_living_room_ac is not none and
+      (now() - states.climate.living_room_living_room_ac.last_changed).total_seconds() > 10800 }}
 actions:
-  - action: sensibo.full_state
-    data:
-      mode: heat
-      target_temperature: 21
-      fan_mode: high
+  - action: climate.set_temperature
     target:
-      area_id: kitchen
+      entity_id: climate.living_room_living_room_ac
+    data:
+      hvac_mode: heat
+      temperature: 21
+  - action: climate.set_fan_mode
+    target:
+      entity_id: climate.living_room_living_room_ac
+    data:
+      fan_mode: high
 mode: single

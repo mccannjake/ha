@@ -29,12 +29,15 @@ actions:
       - condition: state
         entity_id: person.ava
         state: "home"
+      - condition: state
+        entity_id: climate.ava_s_bedroom
+        state: "off"
     then:
       - action: sensibo.full_state
         data:
           mode: heat
           target_temperature: 25
-          fan_mode: Low
+          fan_mode: low
         target:
           entity_id: climate.ava_s_bedroom
 
@@ -43,17 +46,23 @@ actions:
       - condition: state
         entity_id: person.ollie
         state: "home"
+      - condition: state
+        entity_id: climate.ollie_s_bedroom
+        state: "off"
     then:
       - action: sensibo.full_state
         data:
           mode: heat
           target_temperature: 25
-          fan_mode: Low
+          fan_mode: low
         target:
           entity_id: climate.ollie_s_bedroom
 
   # Leah & Admin's Room (Main Bedroom)
   - if:
+      - condition: state
+        entity_id: climate.bedroom
+        state: "off"
       - condition: or
         conditions:
           - condition: state
@@ -67,7 +76,7 @@ actions:
         data:
           mode: heat
           target_temperature: 25
-          fan_mode: Low
+          fan_mode: low
         target:
           entity_id: climate.bedroom
 mode: single

@@ -519,11 +519,6 @@ views:
                 button_type: slider
                 entity: light.ollie_lamp
                 sub_button: []
-              - type: custom:bubble-card
-                card_type: button
-                button_type: slider
-                entity: light.ollie_s_light_strip
-                sub_button: []
       - type: grid
         cards:
           - type: custom:navbar-card
@@ -1076,6 +1071,10 @@ views:
         cards:
           - type: custom:sonos-card
             entityId: media_player.unnamed_room_6
+            entities:
+              - media_player.unnamed_room_6
+              - media_player.symfonisk_bookshelf
+              - media_player.unnamed_room_2
             showNonSonosPlayers: false
             sections:
               - player
@@ -1105,19 +1104,23 @@ views:
             icon: mdi:playlist-music
             tap_action:
               action: perform-action
-              perform_action: spotifyplus.player_media_play_context
+              perform_action: music_assistant.play_media
+              target:
+                entity_id: media_player.unnamed_room_6
               data:
-                entity_id: media_player.spotifyplus_mccannjake
-                device_id: Bedroom
-                context_uri: spotify:playlist:37i9dQZF1E39vTG3GurFPW
+                media_id: spotify://playlist/37i9dQZF1E39vTG3GurFPW
+                media_type: playlist
+                enqueue: replace
             button_action:
               tap_action:
                 action: perform-action
-                perform_action: spotifyplus.player_media_play_context
+                perform_action: music_assistant.play_media
+                target:
+                  entity_id: media_player.unnamed_room_6
                 data:
-                  entity_id: media_player.spotifyplus_mccannjake
-                  device_id: Bedroom
-                  context_uri: spotify:playlist:37i9dQZF1E39vTG3GurFPW
+                  media_id: spotify://playlist/37i9dQZF1E39vTG3GurFPW
+                  media_type: playlist
+                  enqueue: replace
             grid_options:
               columns: 6
           - type: custom:bubble-card
@@ -1127,19 +1130,23 @@ views:
             icon: mdi:heart
             tap_action:
               action: perform-action
-              perform_action: spotifyplus.player_media_play_track_favorites
+              perform_action: music_assistant.play_media
+              target:
+                entity_id: media_player.unnamed_room_6
               data:
-                entity_id: media_player.spotifyplus_mccannjake
-                device_id: Bedroom
-                shuffle: true
+                media_id: Liked Songs
+                media_type: playlist
+                enqueue: replace
             button_action:
               tap_action:
                 action: perform-action
-                perform_action: spotifyplus.player_media_play_track_favorites
+                perform_action: music_assistant.play_media
+                target:
+                  entity_id: media_player.unnamed_room_6
                 data:
-                  entity_id: media_player.spotifyplus_mccannjake
-                  device_id: Bedroom
-                  shuffle: true
+                  media_id: Liked Songs
+                  media_type: playlist
+                  enqueue: replace
             grid_options:
               columns: 6
           - type: custom:bubble-card
@@ -1346,10 +1353,6 @@ views:
                 navigation_path: '#speaker_broadcast'
             entity: media_player.ava_s_bedroom_speaker
             icon: mdi:broadcast
-          - type: custom:scheduler-card
-            default_editor: single
-            include:
-              - climate.kitchen
           - type: tile
             entity: switch.shield_tv
             vertical: false
