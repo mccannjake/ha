@@ -691,12 +691,13 @@ views:
               bottom: []
             styles: |
               ${(() => {
-                const minutes = parseInt(hass.states['sensor.byd_sealion_7_charge_remaining_minutes']?.state, 10);
-                const el = card.querySelector('.bubble-sub-button-1 .bubble-state');
-                if (el && !isNaN(minutes)) {
-                  const h = Math.floor(minutes / 60);
-                  const m = String(minutes % 60).padStart(2, '0');
-                  el.textContent = h + ':' + m;
+                const h = parseInt(hass.states['sensor.byd_sealion_7_charge_remaining_hours']?.state, 10);
+                const m = parseInt(hass.states['sensor.byd_sealion_7_charge_remaining_minutes']?.state, 10);
+                const el = card.querySelector('.bubble-sub-button-1 .bubble-sub-button-name-container');
+                if (el) {
+                  el.innerText = (!isNaN(h) && !isNaN(m))
+                    ? h + 'h ' + String(m).padStart(2, '0') + 'm'
+                    : '--';
                 }
                 return '';
               })()}
