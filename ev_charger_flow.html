@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EV Charger Smart Control — Automation Flow Diagram</title>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --card-border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --code-foreground: #0369a1;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0f172a;
+        --card: #1e293b;
+        --border: #334155;
+        --card-border: #334155;
+        --foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+        --code-foreground: #38bdf8;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+        --success: #22c55e;
+        --warning: #f59e0b;
+        --error: #ef4444;
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--background);
+      color: var(--foreground);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.92em;
+      color: var(--code-foreground);
+    }
+
+    .container { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    .header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .header h1 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+    .header p { margin: 4px 0 0; font-size: 12px; color: var(--muted-foreground); }
+
+    .btn-group { display: flex; align-items: center; gap: 8px; }
+    .pill-btn {
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--foreground);
+      cursor: pointer;
+      transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    }
+    .pill-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-foreground);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+    }
+    .subcard {
+      background: var(--background);
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      padding: 10px;
+    }
+    .inner-card {
+      background: var(--card);
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      padding: 8px;
+    }
+
+    .hidden { display: none !important; }
+    .section-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+    .section-title { display: flex; align-items: center; gap: 8px; }
+    .section-title h2 { margin: 0; font-size: 14px; font-weight: 600; }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary-foreground);
+      flex-shrink: 0;
+    }
+    .bg-primary { background: var(--primary); }
+    .bg-success { background: var(--success); }
+    .bg-warning { background: var(--warning); }
+    .bg-error { background: var(--error); }
+
+    .text-xs { font-size: 12px; }
+    .text-muted { color: var(--muted-foreground); }
+    .text-primary { color: var(--primary); }
+    .text-success { color: var(--success); }
+    .text-warning { color: var(--warning); }
+    .text-error { color: var(--error); }
+    .font-semibold { font-weight: 600; }
+    .font-medium { font-weight: 500; }
+    .italic { font-style: italic; }
+    .uppercase { text-transform: uppercase; letter-spacing: 0.05em; }
+
+    .stack-1 > * + * { margin-top: 4px; }
+    .stack-2 > * + * { margin-top: 8px; }
+    .stack-3 > * + * { margin-top: 12px; }
+
+    .grid { display: grid; gap: 8px; }
+    .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .grid-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .grid-6 { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    .grid-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
+    .col-2 { grid-column: span 2; }
+    .col-5 { grid-column: span 5; }
+    .col-6 { grid-column: span 6; }
+    .col-1 { grid-column: span 1; }
+
+    @media (max-width: 960px) {
+      .grid-5, .grid-6, .grid-12 { grid-template-columns: 1fr; }
+      .col-1, .col-2, .col-5, .col-6 { grid-column: span 1; }
+      .seq-arrow-desktop { display: none !important; }
+    }
+    @media (max-width: 640px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    .presets { display: flex; flex-wrap: wrap; gap: 6px; }
+    .preset-btn {
+      padding: 4px 8px;
+      border-radius: 5px;
+      font-size: 12px;
+      border: 1px solid var(--card-border);
+      background: var(--background);
+      color: var(--foreground);
+      cursor: pointer;
+    }
+    .preset-btn:hover { border-color: var(--primary); }
+
+    label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+    select {
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--background);
+      color: var(--foreground);
+      padding: 5px 8px;
+      font-size: 12px;
+    }
+    .checks { display: flex; align-items: center; gap: 10px; padding-top: 5px; }
+    .checks label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
+    input[type="checkbox"] { accent-color: var(--primary); }
+
+    .branch-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--card-border);
+    }
+
+    .arrow-row { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 12px; color: var(--muted-foreground); }
+    .seq-arrow-desktop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+
+    .node { transition: opacity 180ms ease, border-color 180ms ease, box-shadow 180ms ease; }
+    .node-dim { opacity: 0.3; }
+    .node-active {
+      opacity: 1 !important;
+      border-color: var(--primary) !important;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 30%, transparent);
+    }
+    .node-active-success {
+      opacity: 1 !important;
+      border-color: var(--success) !important;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--success) 30%, transparent);
+    }
+    .node-active-warning {
+      opacity: 1 !important;
+      border-color: var(--warning) !important;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--warning) 30%, transparent);
+    }
+    .node-active-error {
+      opacity: 1 !important;
+      border-color: var(--error) !important;
+      box-shadow: 0 0 0 2px color-mix(in srgb, var(--error) 30%, transparent);
+    }
+
+    .connector { stroke: var(--border); stroke-width: 2; fill: none; transition: stroke 180ms ease, opacity 180ms ease; }
+    .connector-dim { opacity: 0.22; }
+    .connector-active { stroke: var(--primary); stroke-width: 2.5; opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- Header -->
+    <div class="header">
+      <div>
+        <h1>EV Charger Smart Control — Flow Diagram</h1>
+        <p>
+          Visualizes <code>EV_charger_control.yaml</code> (<code>mode: restart</code>) and <code>script_set_ev_charger_current_from_solar.yaml</code>
+        </p>
+      </div>
+      <div class="btn-group">
+        <button id="btn-overview" class="pill-btn active">Full Overview</button>
+        <button id="btn-trace" class="pill-btn">Interactive Path Tracer</button>
+      </div>
+    </div>
+
+    <!-- Interactive Simulator Controls -->
+    <div id="tracer-panel" class="card stack-3 hidden">
+      <div class="section-head" style="margin-bottom:0;">
+        <span class="text-xs font-semibold uppercase text-muted">Simulate a Trigger &amp; System State</span>
+        <div class="presets">
+          <button data-preset="tariff_start_standby" class="preset-btn">Cheap Tariff Start</button>
+          <button data-preset="tariff_to_solar" class="preset-btn">Tariff → Solar Handoff</button>
+          <button data-preset="solar_start" class="preset-btn">Solar Surplus Start</button>
+          <button data-preset="mode_off" class="preset-btn">Disable Mode Charging</button>
+          <button data-preset="telemetry_lost" class="preset-btn">Telemetry Lost</button>
+        </div>
+      </div>
+
+      <div class="grid grid-6">
+        <label class="field">
+          <span class="text-muted">Trigger</span>
+          <select id="sim-trigger">
+            <option value="solar_start">solar_start (&lt;-1600W 15m)</option>
+            <option value="solar_stop">solar_stop (&gt;200W 15m)</option>
+            <option value="solar_stop_not_charging">solar_stop_not_charging</option>
+            <option value="tariff_start">tariff_start (&lt;0.1201)</option>
+            <option value="tariff_stop">tariff_stop (&gt;0.12)</option>
+            <option value="charger_ready">charger_ready (→standby)</option>
+            <option value="adjust_current">adjust_current (/5 min)</option>
+            <option value="mode_changed">mode_changed (enable toggle)</option>
+            <option value="telemetry_lost">telemetry_lost (15m)</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span class="text-muted">charger_state</span>
+          <select id="sim-charger">
+            <option value="standby">standby</option>
+            <option value="charging">charging</option>
+            <option value="waiting">waiting</option>
+            <option value="idle">idle / unplugged</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span class="text-muted">Tariff Rate</span>
+          <select id="sim-tariff">
+            <option value="0.08">$0.08 (≤ 0.12 cheap)</option>
+            <option value="0.30">$0.30 (&gt; 0.12 high)</option>
+          </select>
+        </label>
+
+        <label class="field">
+          <span class="text-muted">Enable Toggles</span>
+          <div class="checks">
+            <label><input id="sim-use-tariff" type="checkbox" checked /> Tariff</label>
+            <label><input id="sim-use-solar" type="checkbox" checked /> Solar</label>
+          </div>
+        </label>
+
+        <label class="field">
+          <span class="text-muted">Solar State</span>
+          <div class="checks">
+            <label><input id="sim-solar-ready" type="checkbox" checked /> Ready</label>
+            <label><input id="sim-telemetry" type="checkbox" checked /> Telemetry</label>
+          </div>
+        </label>
+
+        <label id="sim-mode-dir-wrap" class="field" style="opacity:0.45;">
+          <span class="text-muted">mode_changed →</span>
+          <select id="sim-mode-dir">
+            <option value="off">turned OFF</option>
+            <option value="on">turned ON</option>
+          </select>
+        </label>
+      </div>
+
+      <div id="trace-summary" class="subcard text-xs stack-1"></div>
+    </div>
+
+    <!-- STAGE 0: TRIGGERS -->
+    <section class="card">
+      <div class="section-head">
+        <div class="section-title">
+          <span class="badge bg-primary">0</span>
+          <h2>Triggers (9) &amp; Variables Snapshot</h2>
+        </div>
+        <span class="text-xs text-muted">Evaluates <code>variables</code> immediately on fire</span>
+      </div>
+
+      <div class="grid grid-5 text-xs">
+        <div id="trig-solar" class="node subcard stack-1">
+          <div class="font-semibold text-warning">Solar Export (15m hold)</div>
+          <div class="text-muted"><code>solar_start</code>: &lt; -1600W</div>
+          <div class="text-muted"><code>solar_stop</code>: &gt; 200W</div>
+          <div class="text-muted"><code>solar_stop_not_charging</code>: &gt; -1600W</div>
+        </div>
+
+        <div id="trig-tariff" class="node subcard stack-1">
+          <div class="font-semibold text-primary">Tariff Rate</div>
+          <div class="text-muted"><code>tariff_start</code>: &lt; 0.1201</div>
+          <div class="text-muted"><code>tariff_stop</code>: &gt; 0.12</div>
+        </div>
+
+        <div id="trig-charger" class="node subcard stack-1">
+          <div class="font-semibold text-success">Charger Plugged In</div>
+          <div class="text-muted"><code>charger_ready</code>: state → <code>standby</code></div>
+        </div>
+
+        <div id="trig-periodic" class="node subcard stack-1">
+          <div class="font-semibold">Schedule &amp; Toggles</div>
+          <div class="text-muted"><code>adjust_current</code>: every /5 min</div>
+          <div class="text-muted"><code>mode_changed</code>: solar/tariff enable</div>
+        </div>
+
+        <div id="trig-telemetry" class="node subcard stack-1">
+          <div class="font-semibold text-error">Safety Watchdog</div>
+          <div class="text-muted"><code>telemetry_lost</code>: export unavailable/unknown for 15m</div>
+        </div>
+      </div>
+    </section>
+
+    <div class="arrow-row">
+      <svg width="24" height="22" viewBox="0 0 24 22"><path d="M12 0 V18 M6 13 L12 19 L18 13" class="connector connector-active" /></svg>
+    </div>
+
+    <!-- STAGE 1 & STAGE 2 -->
+    <div class="grid grid-12">
+      <section id="stage-1" class="node card col-5">
+        <div class="section-head">
+          <div class="section-title">
+            <span class="badge bg-error">1</span>
+            <h2>Choose #1 — Telemetry Safety</h2>
+          </div>
+          <span class="text-xs text-muted">Runs first</span>
+        </div>
+        <div class="stack-2 text-xs">
+          <div id="node-telem-reset" class="node subcard stack-1">
+            <div class="font-medium">If <code>trigger == telemetry_lost</code></div>
+            <div class="text-muted">Always turn OFF <code>ev_solar_ready</code> (prevents stale state on recovery)</div>
+          </div>
+          <div id="node-telem-stop" class="node subcard stack-1">
+            <div class="font-medium text-error">Nested If: charging/waiting AND NOT cheap tariff</div>
+            <div class="text-muted">→ <code>beny_wifi.stop_charging</code> + Log safety stop</div>
+            <div class="text-muted italic">Active cheap-tariff charging is allowed to continue.</div>
+          </div>
+        </div>
+      </section>
+
+      <div class="col-1 seq-arrow-desktop">
+        <span class="text-xs text-muted">then</span>
+        <svg width="28" height="20" viewBox="0 0 28 20"><path d="M0 10 H24 M19 4 L25 10 L19 16" class="connector connector-active" /></svg>
+      </div>
+
+      <section id="stage-2" class="node card col-6">
+        <div class="section-head">
+          <div class="section-title">
+            <span class="badge bg-warning">2</span>
+            <h2>Choose #2 — <code>ev_solar_ready</code> Hysteresis Latch</h2>
+          </div>
+          <span class="text-xs text-muted">Runs second</span>
+        </div>
+        <div class="grid grid-3 text-xs">
+          <div id="node-latch-on" class="node subcard stack-1">
+            <div class="font-medium text-success">Set ON</div>
+            <div class="text-muted"><code>solar_start</code> + <code>telemetry_ok</code></div>
+            <div class="text-muted">→ <code>ev_solar_ready = on</code></div>
+          </div>
+          <div id="node-latch-off" class="node subcard stack-1">
+            <div class="font-medium text-error">Set OFF</div>
+            <div class="text-muted"><code>solar_stop</code> (&gt;200W 15m)</div>
+            <div class="text-muted">→ <code>ev_solar_ready = off</code></div>
+          </div>
+          <div id="node-latch-off-idle" class="node subcard stack-1">
+            <div class="font-medium text-warning">Set OFF (Idle)</div>
+            <div class="text-muted"><code>solar_stop_not_charging</code> + not charging</div>
+            <div class="text-muted">→ <code>ev_solar_ready = off</code></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="arrow-row">
+      <svg width="24" height="22" viewBox="0 0 24 22"><path d="M12 0 V18 M6 13 L12 19 L18 13" class="connector connector-active" /></svg>
+    </div>
+
+    <!-- STAGE 3: PRIORITY CHARGE CONTROL -->
+    <section class="card stack-3">
+      <div class="section-head" style="margin-bottom:0;">
+        <div class="section-title">
+          <span class="badge bg-primary">3</span>
+          <h2>Choose #3 — Priority Charge Control (First Matching Branch Wins)</h2>
+        </div>
+        <span class="text-xs text-muted">Priority: <strong>1. Tariff</strong> &gt; <strong>2. Solar</strong> &gt; <strong>3. Mode Disabled</strong></span>
+      </div>
+
+      <div class="grid grid-12 text-xs">
+
+        <!-- BRANCH 1: TARIFF MODE -->
+        <div id="branch-tariff" class="node subcard col-5 stack-2">
+          <div class="branch-head">
+            <span class="font-semibold text-primary">Priority 1 — Tariff Mode</span>
+            <code>use_tariff &amp;&amp; (tariff ≤ 0.12 || tariff_stop)</code>
+          </div>
+
+          <div id="node-tariff-start" class="node inner-card stack-1">
+            <div class="font-medium text-success">Start Charging @ 32A</div>
+            <div class="text-muted">Trigger: <code>tariff_start | charger_ready | adjust_current | mode_changed</code></div>
+            <div class="text-muted">Cond: <code>tariff ≤ 0.12</code> &amp; <code>standby</code> → Start + Set 32A</div>
+          </div>
+
+          <div id="node-tariff-stop" class="node inner-card stack-2">
+            <div class="font-medium text-warning">On <code>tariff_stop</code> (while charging / waiting)</div>
+            <div class="grid grid-2">
+              <div id="node-tariff-handoff" class="node subcard stack-1">
+                <div class="font-medium text-success">Handoff → Solar</div>
+                <div class="text-muted">If <code>use_solar</code> &amp; <code>telemetry_ok</code> &amp; <code>ev_solar_ready</code></div>
+                <div class="text-muted">→ Log + Run Solar Script</div>
+              </div>
+              <div id="node-tariff-halt" class="node subcard stack-1">
+                <div class="font-medium text-error">Default → Stop</div>
+                <div class="text-muted">Otherwise</div>
+                <div class="text-muted">→ <code>stop_charging</code></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="node-tariff-adjust" class="node inner-card stack-1">
+            <div class="font-medium text-primary">Ramp / Hold 32A</div>
+            <div class="text-muted">Trigger: <code>adjust_current | tariff_start | mode_changed</code></div>
+            <div class="text-muted">Cond: <code>tariff ≤ 0.12</code> &amp; <code>charging</code> &amp; <code>current ≠ 32</code> → Set 32A</div>
+          </div>
+        </div>
+
+        <!-- BRANCH 2: SOLAR MODE -->
+        <div id="branch-solar" class="node subcard col-5 stack-2">
+          <div class="branch-head">
+            <span class="font-semibold text-warning">Priority 2 — Solar Mode</span>
+            <code>telemetry_ok &amp;&amp; use_solar</code>
+          </div>
+
+          <div id="node-solar-start" class="node inner-card stack-1">
+            <div class="font-medium text-success">Start Solar Charging</div>
+            <div class="text-muted">Trigger: <code>solar_start | charger_ready | mode_changed | adjust_current</code></div>
+            <div class="text-muted">Cond: <code>standby</code> &amp; <code>ev_solar_ready</code> → Start + Run Solar Script</div>
+          </div>
+
+          <div id="node-solar-stop" class="node inner-card stack-1">
+            <div class="font-medium text-error">Stop on <code>solar_stop</code></div>
+            <div class="text-muted">Cond: <code>charging / waiting</code> → <code>stop_charging</code></div>
+          </div>
+
+          <div id="node-solar-adjust" class="node inner-card stack-1">
+            <div class="font-medium text-primary">Adjust Solar Current</div>
+            <div class="text-muted">Trigger: <code>adjust_current | mode_changed</code></div>
+            <div class="text-muted">Cond: <code>charging</code> &amp; <code>ev_solar_ready</code> → Run Solar Script</div>
+          </div>
+
+          <div id="node-solar-mode-stop" class="node inner-card stack-1">
+            <div class="font-medium text-error">Stop if Tariff Disabled &amp; Solar Not Ready</div>
+            <div class="text-muted">Trigger: <code>mode_changed (→ off)</code> + <code>charging/waiting</code> + <code>!ev_solar_ready</code> → Stop</div>
+          </div>
+        </div>
+
+        <!-- BRANCH 3: MODE DISABLED -->
+        <div id="branch-disabled" class="node subcard col-2" style="display:flex; flex-direction:column; justify-content:space-between; gap:10px;">
+          <div class="stack-2">
+            <div class="branch-head">
+              <span class="font-semibold text-error">Priority 3 — Mode Off</span>
+            </div>
+            <div id="node-disabled-stop" class="node inner-card stack-1">
+              <div class="font-medium">Trigger: <code>mode_changed</code></div>
+              <div class="text-muted">Cond: toggle turned <code>off</code> &amp; <code>charging/waiting</code></div>
+              <div class="text-error font-medium">→ <code>stop_charging</code></div>
+            </div>
+          </div>
+          <div class="text-muted italic" style="border-top:1px solid var(--card-border); padding-top:8px;">
+            Manual charges started while both toggles are OFF are left untouched by /5m ticks.
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <div class="arrow-row">
+      <svg width="24" height="22" viewBox="0 0 24 22"><path id="arrow-script" d="M12 0 V18 M6 13 L12 19 L18 13" class="connector connector-active" /></svg>
+      <span>Called by Solar Start, Solar Adjust, and Tariff → Solar Handoff</span>
+    </div>
+
+    <!-- SUB-FLOW: SOLAR CURRENT SCRIPT -->
+    <section id="stage-script" class="node card">
+      <div class="section-head">
+        <div class="section-title">
+          <span class="badge bg-success">S</span>
+          <h2><code>script.set_ev_charger_current_from_solar</code></h2>
+        </div>
+        <span class="text-xs text-muted"><code>mode: queued (max: 3)</code></span>
+      </div>
+
+      <div class="grid grid-5 text-xs">
+        <div class="subcard stack-1">
+          <div class="font-semibold">1. Stabilize</div>
+          <div class="text-muted">Wait <code>10s</code> for charger/inverter to settle</div>
+        </div>
+        <div class="subcard stack-1">
+          <div class="font-semibold">2. Read Live State</div>
+          <div class="text-muted">Read <code>charger_power</code> (W), <code>export_power</code> (W), <code>charger_state</code>, <code>telemetry_ok</code></div>
+        </div>
+        <div class="subcard stack-1">
+          <div class="font-semibold">3. Compute Amps</div>
+          <div class="text-muted"><code>avail = max(charger - export, 0)</code></div>
+          <div class="text-muted"><code>target = clamp(round(avail/240), 6, 32)</code></div>
+        </div>
+        <div class="subcard stack-1">
+          <div class="font-semibold">4. Safety Guard</div>
+          <div class="text-muted">Require <code>telemetry_ok</code>, <code>charging|waiting</code>, and <code>target ≠ current</code></div>
+        </div>
+        <div class="subcard stack-1">
+          <div class="font-semibold text-success">5. Apply &amp; Log</div>
+          <div class="text-muted"><code>set_ev_charger_max_current(target)</code> + Logbook &amp; <code>last_action</code></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const els = {
+      btnOverview: document.getElementById('btn-overview'),
+      btnTrace: document.getElementById('btn-trace'),
+      tracerPanel: document.getElementById('tracer-panel'),
+      traceSummary: document.getElementById('trace-summary'),
+      trigger: document.getElementById('sim-trigger'),
+      charger: document.getElementById('sim-charger'),
+      tariff: document.getElementById('sim-tariff'),
+      useTariff: document.getElementById('sim-use-tariff'),
+      useSolar: document.getElementById('sim-use-solar'),
+      solarReady: document.getElementById('sim-solar-ready'),
+      telemetry: document.getElementById('sim-telemetry'),
+      modeDir: document.getElementById('sim-mode-dir'),
+      modeDirWrap: document.getElementById('sim-mode-dir-wrap'),
+      arrowScript: document.getElementById('arrow-script'),
+    };
+
+    let mode = 'overview';
+
+    function setMode(nextMode) {
+      mode = nextMode;
+      if (mode === 'overview') {
+        els.tracerPanel.classList.add('hidden');
+        els.btnOverview.classList.add('active');
+        els.btnTrace.classList.remove('active');
+        clearHighlights();
+      } else {
+        els.tracerPanel.classList.remove('hidden');
+        els.btnTrace.classList.add('active');
+        els.btnOverview.classList.remove('active');
+        evaluateTrace();
+      }
+    }
+
+    function clearHighlights() {
+      document.querySelectorAll('.node').forEach(n => {
+        n.classList.remove('node-dim', 'node-active', 'node-active-success', 'node-active-warning', 'node-active-error');
+      });
+      els.arrowScript.classList.remove('connector-dim');
+      els.arrowScript.classList.add('connector-active');
+    }
+
+    function mark(id, cls = 'node-active') {
+      const el = document.getElementById(id);
+      if (el) {
+        el.classList.remove('node-dim');
+        el.classList.add(cls);
+      }
+    }
+
+    function evaluateTrace() {
+      if (mode !== 'trace') return;
+
+      const trig = els.trigger.value;
+      const charger = els.charger.value;
+      const tariff = parseFloat(els.tariff.value);
+      const useTariff = els.useTariff.checked;
+      const useSolar = els.useSolar.checked;
+      let solarReady = els.solarReady.checked;
+      const telemetryOk = trig === 'telemetry_lost' ? false : els.telemetry.checked;
+      const modeDir = els.modeDir.value;
+
+      els.modeDirWrap.style.opacity = trig === 'mode_changed' ? '1' : '0.45';
+
+      document.querySelectorAll('.node').forEach(n => {
+        n.classList.remove('node-active', 'node-active-success', 'node-active-warning', 'node-active-error');
+        n.classList.add('node-dim');
+      });
+      els.arrowScript.classList.remove('connector-active');
+      els.arrowScript.classList.add('connector-dim');
+
+      if (['solar_start', 'solar_stop', 'solar_stop_not_charging'].includes(trig)) mark('trig-solar', 'node-active-warning');
+      else if (['tariff_start', 'tariff_stop'].includes(trig)) mark('trig-tariff', 'node-active');
+      else if (trig === 'charger_ready') mark('trig-charger', 'node-active-success');
+      else if (['adjust_current', 'mode_changed'].includes(trig)) mark('trig-periodic', 'node-active');
+      else if (trig === 'telemetry_lost') mark('trig-telemetry', 'node-active-error');
+
+      const steps = [];
+      let ranScript = false;
+
+      if (trig === 'telemetry_lost') {
+        mark('stage-1', 'node-active-error');
+        mark('node-telem-reset', 'node-active-warning');
+        solarReady = false;
+        steps.push('<strong>Choose #1 (Telemetry Safety):</strong> Turns <code>ev_solar_ready</code> OFF.');
+        if (['charging', 'waiting'].includes(charger) && !(useTariff && tariff <= 0.12)) {
+          mark('node-telem-stop', 'node-active-error');
+          steps.push('Charger is active without cheap tariff → <strong>Stops charging</strong> &amp; logs telemetry safety alert.');
+        } else {
+          steps.push('Either not charging or cheap tariff is active → does not stop charger.');
+        }
+      }
+
+      if (trig === 'solar_start' && telemetryOk) {
+        mark('stage-2', 'node-active-success');
+        mark('node-latch-on', 'node-active-success');
+        solarReady = true;
+        steps.push('<strong>Choose #2 (Latch):</strong> Sets <code>ev_solar_ready = on</code>.');
+      } else if (trig === 'solar_stop') {
+        mark('stage-2', 'node-active-error');
+        mark('node-latch-off', 'node-active-error');
+        solarReady = false;
+        steps.push('<strong>Choose #2 (Latch):</strong> Sets <code>ev_solar_ready = off</code>.');
+      } else if (trig === 'solar_stop_not_charging' && charger !== 'charging') {
+        mark('stage-2', 'node-active-warning');
+        mark('node-latch-off-idle', 'node-active-warning');
+        solarReady = false;
+        steps.push('<strong>Choose #2 (Latch):</strong> Not charging and export dropped → sets <code>ev_solar_ready = off</code>.');
+      }
+
+      if (useTariff && (tariff <= 0.12 || trig === 'tariff_stop')) {
+        mark('branch-tariff', 'node-active');
+        if (['tariff_start', 'charger_ready', 'adjust_current', 'mode_changed'].includes(trig) && tariff <= 0.12 && charger === 'standby') {
+          mark('node-tariff-start', 'node-active-success');
+          steps.push('<strong>Choose #3 → Priority 1 (Tariff):</strong> Starts charging at <strong>32A</strong>.');
+        } else if (trig === 'tariff_stop' && ['charging', 'waiting'].includes(charger)) {
+          mark('node-tariff-stop', 'node-active-warning');
+          if (useSolar && telemetryOk && solarReady) {
+            mark('node-tariff-handoff', 'node-active-success');
+            ranScript = true;
+            steps.push('<strong>Choose #3 → Priority 1 (Tariff):</strong> <code>tariff_stop</code> hands off to Solar mode, logs switch, then calls <code>script.set_ev_charger_current_from_solar</code>.');
+          } else {
+            mark('node-tariff-halt', 'node-active-error');
+            steps.push('<strong>Choose #3 → Priority 1 (Tariff):</strong> Solar not eligible/ready → <strong>Stops charging</strong> (tariff too high).');
+          }
+        } else if (['adjust_current', 'tariff_start', 'mode_changed'].includes(trig) && tariff <= 0.12 && charger === 'charging') {
+          mark('node-tariff-adjust', 'node-active');
+          steps.push('<strong>Choose #3 → Priority 1 (Tariff):</strong> Ensures current is set to <strong>32A</strong> (if not already 32A).');
+        } else {
+          steps.push('<strong>Choose #3 → Priority 1 (Tariff):</strong> Branch matched, no sub-action needed for current state.');
+        }
+      } else if (telemetryOk && useSolar) {
+        mark('branch-solar', 'node-active-warning');
+        if (['solar_start', 'charger_ready', 'mode_changed', 'adjust_current'].includes(trig) && charger === 'standby' && solarReady) {
+          mark('node-solar-start', 'node-active-success');
+          ranScript = true;
+          steps.push('<strong>Choose #3 → Priority 2 (Solar):</strong> Starts charging in Solar mode &amp; calls <code>script.set_ev_charger_current_from_solar</code>.');
+        } else if (trig === 'solar_stop' && ['charging', 'waiting'].includes(charger)) {
+          mark('node-solar-stop', 'node-active-error');
+          steps.push('<strong>Choose #3 → Priority 2 (Solar):</strong> Export lost for 15m → <strong>Stops charging</strong>.');
+        } else if (['adjust_current', 'mode_changed'].includes(trig) && charger === 'charging' && solarReady) {
+          mark('node-solar-adjust', 'node-active');
+          ranScript = true;
+          steps.push('<strong>Choose #3 → Priority 2 (Solar):</strong> Calls <code>script.set_ev_charger_current_from_solar</code> to rebalance amps.');
+        } else if (trig === 'mode_changed' && modeDir === 'off' && ['charging', 'waiting'].includes(charger) && !solarReady) {
+          mark('node-solar-mode-stop', 'node-active-error');
+          steps.push('<strong>Choose #3 → Priority 2 (Solar):</strong> Tariff mode turned off while solar not ready → <strong>Stops charging</strong>.');
+        } else {
+          steps.push('<strong>Choose #3 → Priority 2 (Solar):</strong> Branch matched, no sub-action needed for current state.');
+        }
+      } else if (trig === 'mode_changed' && modeDir === 'off' && ['charging', 'waiting'].includes(charger)) {
+        mark('branch-disabled', 'node-active-error');
+        mark('node-disabled-stop', 'node-active-error');
+        steps.push('<strong>Choose #3 → Priority 3 (Mode Off):</strong> Active mode disabled → <strong>Stops charging</strong>.');
+      } else {
+        steps.push('<strong>Choose #3:</strong> No branch matched — charger state left unchanged.');
+      }
+
+      if (ranScript) {
+        mark('stage-script', 'node-active-success');
+        els.arrowScript.classList.remove('connector-dim');
+        els.arrowScript.classList.add('connector-active');
+        steps.push('<strong>Solar Script:</strong> Waits 10s, verifies telemetry &amp; active charge, computes <code>clamp(round((charger_W - export_W)/240), 6, 32)</code>, and updates amps if changed.');
+      }
+
+      els.traceSummary.innerHTML = steps.map(s => `<div>• ${s}</div>`).join('');
+    }
+
+    const presets = {
+      tariff_start_standby: { trigger: 'tariff_start', charger: 'standby', tariff: '0.08', useTariff: true, useSolar: true, solarReady: false, telemetry: true, modeDir: 'on' },
+      tariff_to_solar:      { trigger: 'tariff_stop',  charger: 'charging', tariff: '0.30', useTariff: true, useSolar: true, solarReady: true,  telemetry: true, modeDir: 'on' },
+      solar_start:          { trigger: 'solar_start',  charger: 'standby',  tariff: '0.30', useTariff: true, useSolar: true, solarReady: false, telemetry: true, modeDir: 'on' },
+      mode_off:             { trigger: 'mode_changed', charger: 'charging', tariff: '0.30', useTariff: false, useSolar: false, solarReady: false, telemetry: true, modeDir: 'off' },
+      telemetry_lost:       { trigger: 'telemetry_lost', charger: 'charging', tariff: '0.30', useTariff: true, useSolar: true, solarReady: true, telemetry: false, modeDir: 'off' },
+    };
+
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const p = presets[btn.dataset.preset];
+        els.trigger.value = p.trigger;
+        els.charger.value = p.charger;
+        els.tariff.value = p.tariff;
+        els.useTariff.checked = p.useTariff;
+        els.useSolar.checked = p.useSolar;
+        els.solarReady.checked = p.solarReady;
+        els.telemetry.checked = p.telemetry;
+        els.modeDir.value = p.modeDir;
+        evaluateTrace();
+      });
+    });
+
+    [els.trigger, els.charger, els.tariff, els.useTariff, els.useSolar, els.solarReady, els.telemetry, els.modeDir].forEach(el => {
+      el.addEventListener('change', evaluateTrace);
+    });
+
+    els.btnOverview.addEventListener('click', () => setMode('overview'));
+    els.btnTrace.addEventListener('click', () => setMode('trace'));
+
+    setMode('overview');
+  </script>
+</body>
+</html>
