@@ -271,6 +271,7 @@
           <span class="text-muted">charger_state</span>
           <select id="sim-charger">
             <option value="standby">standby</option>
+            <option value="starting">starting</option>
             <option value="charging">charging</option>
             <option value="waiting">waiting</option>
             <option value="idle">idle / unplugged</option>
@@ -375,7 +376,7 @@
             <div class="text-muted">Always turn OFF <code>ev_solar_ready</code> (prevents stale state on recovery)</div>
           </div>
           <div id="node-telem-stop" class="node subcard stack-1">
-            <div class="font-medium text-error">Nested If: charging/waiting AND NOT cheap tariff</div>
+            <div class="font-medium text-error">Nested If: charging/waiting/starting AND NOT cheap tariff</div>
             <div class="text-muted">→ <code>beny_wifi.stop_charging</code> + Log safety stop</div>
             <div class="text-muted italic">Active cheap-tariff charging is allowed to continue.</div>
           </div>
@@ -445,7 +446,7 @@
           </div>
 
           <div id="node-tariff-stop" class="node inner-card stack-2">
-            <div class="font-medium text-warning">On <code>tariff_stop</code> (while charging / waiting)</div>
+            <div class="font-medium text-warning">On <code>tariff_stop</code> (while charging / waiting / starting)</div>
             <div class="grid grid-2">
               <div id="node-tariff-handoff" class="node subcard stack-1">
                 <div class="font-medium text-success">Handoff → Solar</div>
@@ -482,7 +483,7 @@
 
           <div id="node-solar-stop" class="node inner-card stack-1">
             <div class="font-medium text-error">Stop on <code>solar_stop</code></div>
-            <div class="text-muted">Cond: <code>charging / waiting</code> → <code>stop_charging</code></div>
+            <div class="text-muted">Cond: <code>charging / waiting / starting</code> → <code>stop_charging</code></div>
           </div>
 
           <div id="node-solar-adjust" class="node inner-card stack-1">
@@ -493,7 +494,7 @@
 
           <div id="node-solar-mode-stop" class="node inner-card stack-1">
             <div class="font-medium text-error">Stop if Tariff Disabled &amp; Solar Not Ready</div>
-            <div class="text-muted">Trigger: <code>mode_changed (→ off)</code> + <code>charging/waiting</code> + <code>!ev_solar_ready</code> → Stop</div>
+            <div class="text-muted">Trigger: <code>mode_changed (→ off)</code> + <code>charging/waiting/starting</code> + <code>!ev_solar_ready</code> → Stop</div>
           </div>
         </div>
 
@@ -505,7 +506,7 @@
             </div>
             <div id="node-disabled-stop" class="node inner-card stack-1">
               <div class="font-medium">Trigger: <code>mode_changed</code></div>
-              <div class="text-muted">Cond: toggle turned <code>off</code> &amp; <code>charging/waiting</code></div>
+              <div class="text-muted">Cond: toggle turned <code>off</code> &amp; <code>charging/waiting/starting</code></div>
               <div class="text-error font-medium">→ <code>stop_charging</code></div>
             </div>
           </div>
@@ -548,7 +549,7 @@
         </div>
         <div class="subcard stack-1">
           <div class="font-semibold">4. Safety Guard</div>
-          <div class="text-muted">Require <code>telemetry_ok</code>, <code>charging|waiting</code>, and <code>target ≠ current</code></div>
+          <div class="text-muted">Require <code>telemetry_ok</code>, <code>charging|waiting|starting</code>, and <code>target ≠ current</code></div>
         </div>
         <div class="subcard stack-1">
           <div class="font-semibold text-success">5. Apply &amp; Log</div>
@@ -645,7 +646,7 @@
         mark('node-telem-reset', 'node-active-warning');
         solarReady = false;
         steps.push('<strong>Choose #1 (Telemetry Safety):</strong> Turns <code>ev_solar_ready</code> OFF.');
-        if (['charging', 'waiting'].includes(charger) && !(useTariff && tariff <= 0.12)) {
+        if (['charging', 'waiting', 'starting'].includes(charger) && !(useTariff && tariff <= 0.12)) {
           mark('node-telem-stop', 'node-active-error');
           steps.push('Charger is active without cheap tariff → <strong>Stops charging</strong> &amp; logs telemetry safety alert.');
         } else {
@@ -663,7 +664,7 @@
         mark('node-latch-off', 'node-active-error');
         solarReady = false;
         steps.push('<strong>Choose #2 (Latch):</strong> Sets <code>ev_solar_ready = off</code>.');
-      } else if (trig === 'solar_stop_not_charging' && charger !== 'charging') {
+      } else if (trig === 'solar_stop_not_charging' && !['charging', 'starting'].includes(charger)) {
         mark('stage-2', 'node-active-warning');
         mark('node-latch-off-idle', 'node-active-warning');
         solarReady = false;
@@ -675,7 +676,7 @@
         if (['tariff_start', 'charger_ready', 'adjust_current', 'mode_changed'].includes(trig) && tariff <= 0.12 && charger === 'standby') {
           mark('node-tariff-start', 'node-active-success');
           steps.push('<strong>Choose #3 → Priority 1 (Tariff):</strong> Starts charging at <strong>32A</strong>.');
-        } else if (trig === 'tariff_stop' && ['charging', 'waiting'].includes(charger)) {
+        } else if (trig === 'tariff_stop' && ['charging', 'waiting', 'starting'].includes(charger)) {
           mark('node-tariff-stop', 'node-active-warning');
           if (useSolar && telemetryOk && solarReady) {
             mark('node-tariff-handoff', 'node-active-success');
@@ -697,20 +698,20 @@
           mark('node-solar-start', 'node-active-success');
           ranScript = true;
           steps.push('<strong>Choose #3 → Priority 2 (Solar):</strong> Starts charging in Solar mode &amp; calls <code>script.set_ev_charger_current_from_solar</code>.');
-        } else if (trig === 'solar_stop' && ['charging', 'waiting'].includes(charger)) {
+        } else if (trig === 'solar_stop' && ['charging', 'waiting', 'starting'].includes(charger)) {
           mark('node-solar-stop', 'node-active-error');
           steps.push('<strong>Choose #3 → Priority 2 (Solar):</strong> Export lost for 15m → <strong>Stops charging</strong>.');
         } else if (['adjust_current', 'mode_changed'].includes(trig) && charger === 'charging' && solarReady) {
           mark('node-solar-adjust', 'node-active');
           ranScript = true;
           steps.push('<strong>Choose #3 → Priority 2 (Solar):</strong> Calls <code>script.set_ev_charger_current_from_solar</code> to rebalance amps.');
-        } else if (trig === 'mode_changed' && modeDir === 'off' && ['charging', 'waiting'].includes(charger) && !solarReady) {
+        } else if (trig === 'mode_changed' && modeDir === 'off' && ['charging', 'waiting', 'starting'].includes(charger) && !solarReady) {
           mark('node-solar-mode-stop', 'node-active-error');
           steps.push('<strong>Choose #3 → Priority 2 (Solar):</strong> Tariff mode turned off while solar not ready → <strong>Stops charging</strong>.');
         } else {
           steps.push('<strong>Choose #3 → Priority 2 (Solar):</strong> Branch matched, no sub-action needed for current state.');
         }
-      } else if (trig === 'mode_changed' && modeDir === 'off' && ['charging', 'waiting'].includes(charger)) {
+      } else if (trig === 'mode_changed' && modeDir === 'off' && ['charging', 'waiting', 'starting'].includes(charger)) {
         mark('branch-disabled', 'node-active-error');
         mark('node-disabled-stop', 'node-active-error');
         steps.push('<strong>Choose #3 → Priority 3 (Mode Off):</strong> Active mode disabled → <strong>Stops charging</strong>.');

@@ -1,0 +1,25 @@
+alias: Set EV Charger Max Current
+description: >
+  Clamps and sends the requested maximum charging current (6–32A) to the ZJ Beny
+  EV charger. Accepts either a numeric amp value or an input_number entity ID.
+mode: queued
+max: 3
+fields:
+  amps:
+    name: Amps
+    description: Target current in amps (6–32) or an input_number entity ID.
+    required: true
+    example: 16
+sequence:
+  - variables:
+      amps_val: >-
+        {% if amps is string and amps.startswith('input_number.') %}
+          {{ states(amps) | float(6) | round(0) | int }}
+        {% else %}
+          {{ amps | float(6) | round(0) | int }}
+        {% endif %}
+      amps_num: '{{ [6, [amps_val | int(6), 32] | min] | max }}'
+  - action: beny_wifi.set_max_current
+    data:
+      device_id: 88c49aafe0e72ff92ca85a4f0657a018
+      max_current: '{{ amps_num | int }}'

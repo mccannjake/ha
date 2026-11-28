@@ -63,7 +63,7 @@ actions:
               entity_id: input_boolean.ev_solar_ready
           - if:
               - condition: template
-                value_template: '{{ charger_state in [''charging'', ''waiting''] }}'
+                value_template: '{{ charger_state in [''charging'', ''waiting'', ''starting''] }}'
               - condition: template
                 value_template: '{{ not (use_tariff and tariff <= 0.12) }}'
             then:
@@ -110,7 +110,7 @@ actions:
           - condition: trigger
             id: solar_stop_not_charging
           - condition: template
-            value_template: '{{ charger_state not in [''charging''] }}'
+            value_template: '{{ charger_state not in [''charging'', ''starting''] }}'
         sequence:
           - action: input_boolean.turn_off
             target:
@@ -162,7 +162,7 @@ actions:
                   - condition: trigger
                     id: tariff_stop
                   - condition: template
-                    value_template: '{{ charger_state in [''charging'', ''waiting''] }}'
+                    value_template: '{{ charger_state in [''charging'', ''waiting'', ''starting''] }}'
                 sequence:
                   - choose:
                       - conditions:
@@ -270,7 +270,7 @@ actions:
                   - condition: trigger
                     id: solar_stop
                   - condition: template
-                    value_template: '{{ charger_state in [''charging'', ''waiting''] }}'
+                    value_template: '{{ charger_state in [''charging'', ''waiting'', ''starting''] }}'
                 sequence:
                   - action: beny_wifi.stop_charging
                     data:
@@ -306,7 +306,7 @@ actions:
                   - condition: template
                     value_template: >-
                       {{ trigger.to_state.state == 'off' and charger_state in
-                      ['charging', 'waiting'] and not
+                      ['charging', 'waiting', 'starting'] and not
                       is_state('input_boolean.ev_solar_ready', 'on') }}
                 sequence:
                   - action: beny_wifi.stop_charging
@@ -327,7 +327,7 @@ actions:
           - condition: template
             value_template: >-
               {{ trigger.to_state.state == 'off' and charger_state in
-              ['charging', 'waiting'] }}
+              ['charging', 'waiting', 'starting'] }}
             alias: Charging Mode Disabled While Active
         sequence:
           - action: beny_wifi.stop_charging

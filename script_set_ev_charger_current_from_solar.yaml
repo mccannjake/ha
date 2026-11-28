@@ -37,7 +37,7 @@ sequence:
   # 3. Safety & Execution: Verify telemetry and active charging after the delay,
   # and only send commands if the calculated current differs from the active current.
   - condition: template
-    value_template: '{{ telemetry_ok and charger_state in [''charging'', ''waiting''] }}'
+    value_template: '{{ telemetry_ok and charger_state in [''charging'', ''waiting'', ''starting''] }}'
   - condition: template
     value_template: '{{ target_current != charger_current }}'
 
