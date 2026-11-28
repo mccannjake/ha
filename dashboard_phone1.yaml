@@ -1082,11 +1082,11 @@ views:
       - type: grid
         cards:
           - type: custom:sonos-card
-            entityId: media_player.unnamed_room_6
+            entityId: media_player.bedroom_bedroom
             entities:
-              - media_player.unnamed_room_6
-              - media_player.symfonisk_bookshelf
-              - media_player.unnamed_room_2
+              - media_player.bedroom_bedroom
+              - media_player.kitchen_kitchen
+              - media_player.lounge_lounge_tv
             showNonSonosPlayers: false
             sections:
               - player
@@ -1116,23 +1116,21 @@ views:
             icon: mdi:playlist-music
             tap_action:
               action: perform-action
-              perform_action: music_assistant.play_media
+              perform_action: media_player.play_media
               target:
-                entity_id: media_player.unnamed_room_6
+                entity_id: media_player.bedroom_bedroom
               data:
-                media_id: spotify://playlist/37i9dQZF1E39vTG3GurFPW
-                media_type: playlist
-                enqueue: replace
+                media_content_id: spotify:playlist:37i9dQZF1E39vTG3GurFPW
+                media_content_type: music
             button_action:
               tap_action:
                 action: perform-action
-                perform_action: music_assistant.play_media
+                perform_action: media_player.play_media
                 target:
-                  entity_id: media_player.unnamed_room_6
+                  entity_id: media_player.bedroom_bedroom
                 data:
-                  media_id: spotify://playlist/37i9dQZF1E39vTG3GurFPW
-                  media_type: playlist
-                  enqueue: replace
+                  media_content_id: spotify:playlist:37i9dQZF1E39vTG3GurFPW
+                  media_content_type: music
             grid_options:
               columns: 6
           - type: custom:bubble-card
@@ -1142,23 +1140,19 @@ views:
             icon: mdi:heart
             tap_action:
               action: perform-action
-              perform_action: music_assistant.play_media
-              target:
-                entity_id: media_player.unnamed_room_6
+              perform_action: spotifyplus.player_media_play_track_favorites
               data:
-                media_id: Liked Songs
-                media_type: playlist
-                enqueue: replace
+                entity_id: media_player.spotifyplus_mccannjake
+                device_id: Bedroom
+                shuffle: true
             button_action:
               tap_action:
                 action: perform-action
-                perform_action: music_assistant.play_media
-                target:
-                  entity_id: media_player.unnamed_room_6
+                perform_action: spotifyplus.player_media_play_track_favorites
                 data:
-                  media_id: Liked Songs
-                  media_type: playlist
-                  enqueue: replace
+                  entity_id: media_player.spotifyplus_mccannjake
+                  device_id: Bedroom
+                  shuffle: true
             grid_options:
               columns: 6
           - type: custom:bubble-card
